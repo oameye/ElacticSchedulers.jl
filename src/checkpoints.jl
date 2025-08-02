@@ -45,14 +45,24 @@ function reduce_trigger(eloop::ElasticLoop, journal, journal_task_callback)
     end
 
     @debug "eloop.is_reduce_triggered=$(eloop.is_reduce_triggered), length(eloop.checkpoints)=$(length(eloop.checkpoints)), length(eloop.reduce_checkpoints)=$(length(eloop.reduce_checkpoints))"
-    if eloop.is_reduce_triggered && eloop.checkpoints_are_flushed && !reduce_checkpoints_is_dirty(eloop) && length(eloop.reduce_checkpoints_snapshot) == 1
+    if eloop.is_reduce_triggered &&
+       eloop.checkpoints_are_flushed &&
+       !reduce_checkpoints_is_dirty(eloop) &&
+       length(eloop.reduce_checkpoints_snapshot) == 1
         @info "saving partial reduction, length(eloop.checkpoints)=$(length(eloop.checkpoints)), length(eloop.reduce_checkpoints)=$(length(eloop.reduce_checkpoints))"
         save_partial_reduction(eloop)
         @info "done saving partial reduction"
         try
             for tsk in eloop.tsk_pool_done
                 if tsk ∉ eloop.tsk_pool_reduced
-                    journal_stop!(journal, journal_task_callback; stage="reduced", tsk, pid=0, fault=false)
+                    journal_stop!(
+                        journal,
+                        journal_task_callback;
+                        stage = "reduced",
+                        tsk,
+                        pid = 0,
+                        fault = false,
+                    )
                 end
             end
         catch e
@@ -68,4 +78,4 @@ end
 # Default checkpoint functions
 default_save_checkpoint(filename, x) = serialize(filename, x)
 default_load_checkpoint(filename) = deserialize(filename)
-default_rm_checkpoint(filename) = isfile(filename) && rm(filename; force=true)
+default_rm_checkpoint(filename) = isfile(filename) && rm(filename; force = true)

@@ -1,6 +1,6 @@
 # Utility functions for Schedulers.jl
 
-function logerror(e, loglevel=Logging.Debug)
+function logerror(e, loglevel = Logging.Debug)
     io = IOBuffer()
     showerror(io, e)
     write(io, "\n\terror type: $(typeof(e))\n")
@@ -29,7 +29,7 @@ epmap_default_init = pid->nothing
 default_reducer!(x, y) = (x .+= y; nothing)
 
 # For performance metrics, track when the pid is started
-const _pid_up_timestamp = Dict{Int, Float64}()
+const _pid_up_timestamp = Dict{Int,Float64}()
 
 # Process management utilities
 function robust_rmprocs(pids; waitfor)
@@ -39,14 +39,17 @@ function robust_rmprocs(pids; waitfor)
         @warn "unable to run rmprocs on $pids, using fall-back strategy"
         logerror(e, Logging.Warn)
         try
-            rmprocset = Union{Distributed.LocalProcess, Distributed.Worker}[]
+            rmprocset = Union{Distributed.LocalProcess,Distributed.Worker}[]
             for pid in pids
                 if pid != 1 && haskey(Distributed.map_pid_wrkr, pid)
                     w = Distributed.map_pid_wrkr[pid]
                     push!(rmprocset, w)
                 end
             end
-            unremoved = [wrkr.id for wrkr in filter(w -> w.state !== Distributed.W_TERMINATED, rmprocset)]
+            unremoved = [
+                wrkr.id for
+                wrkr in filter(w -> w.state !== Distributed.W_TERMINATED, rmprocset)
+            ]
 
             lock(Distributed.worker_lock)
             try

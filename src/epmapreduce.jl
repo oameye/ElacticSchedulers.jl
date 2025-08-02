@@ -6,7 +6,7 @@
 where `f` is the map function, and `tasks` are an iterable set of tasks to map over.  The
 positional arguments `args` and the named arguments `kwargs` are passed to `f` which has
 the method signature: `f(localresult, f, task, args; kwargs...)`.  `localresult` is
-the assoicated partial reduction contribution to `result`.  `epmapreduce!` is parameterized
+the associated partial reduction contribution to `result`.  `epmapreduce!` is parameterized
 by `options::SchedulerOptions` and can be built using `options=SchedulerOptions(;epmap_kwargs...)`
 and `epmap_kwargs` are as follows.
 
@@ -14,7 +14,7 @@ and `epmap_kwargs` are as follows.
 * `reducer! = default_reducer!` the method used to reduce the result. The default is `(x,y)->(x .+= y)`
 * `save_checkpoint = default_save_checkpoint` the method used to save checkpoints[1]
 * `load_checkpoint = default_load_checkpoint` the method used to load a checkpoint[2]
-* `zeros = ()->zeros(eltype(result), size(result))` the method used to initiaize partial reductions
+* `zeros = ()->zeros(eltype(result), size(result))` the method used to initialize partial reductions
 * `retries=0` number of times to retry a task on a given machine before removing that machine from the cluster
 * `maxerrors=Inf` the maximum number of errors before we give-up and exit
 * `timeout_multiplier=5` if any (miscellaneous) task takes `timeout_multiplier` longer than the mean (miscellaneous) task time, then abort that task
@@ -33,18 +33,18 @@ and `epmap_kwargs` are as follows.
 * `preempt_channel_future=pid->nothing` method for retrieving a `Future` that hold a `Channel` through which preemption events are communicated.
 * `checkpont_task=tsk->nothing` method that will be run if a preemption event is communicated.
 * `restart_task=tsk->nothing` method that will be run at the start of a task, and can be used for partially completed tasks that have checkpoint information.
-* `scratch=["/scratch"]` storage location accesible to all cluster machines (e.g NFS, Azure blobstore,...)[4]
+* `scratch=["/scratch"]` storage location accessible to all cluster machines (e.g NFS, Azure blobstore,...)[4]
 * `reporttasks=true` log task assignment
 * `journalfile=""` write a journal showing what was computed where to a json file
-* `journal_init_callback=tsks->nothing` additional method when intializing the journal
+* `journal_init_callback=tsks->nothing` additional method when initializing the journal
 * `journal_task_callback=tsk->nothing` additional method when journaling a task
 * `id=randstring(6)` identifier used for the scratch files
 * `reduce_trigger=eloop->nothing` condition for triggering a reduction prior to the completion of the map
 * `save_partial_reduction=x->nothing` method for saving a partial reduction triggered by `reduce_trigger`
 ## Notes
-[1] The signiture is `my_save_checkpoint(checkpoint_file, x)` where `checkpoint_file` is the file that will be
+[1] The signature is `my_save_checkpoint(checkpoint_file, x)` where `checkpoint_file` is the file that will be
 written to, and `x` is the data that will be written.
-[2] The signiture is `my_load_checkpoint(checkpoint_file)` where `checkpoint_file` is the file that
+[2] The signature is `my_load_checkpoint(checkpoint_file)` where `checkpoint_file` is the file that
 data will be loaded from.
 [3] The number of machines provisioined may be greater than the number of workers in the cluster since with
 some cluster managers, there may be a delay between the provisioining of a machine, and when it is added to the
@@ -54,7 +54,7 @@ This can be useful if you are, for example, constrained by cloud storage through
 
 # Examples
 ## Example 1
-With the assumption that `/scratch` is accesible from all workers:
+With the assumption that `/scratch` is accessible from all workers:
 ```
 using Distributed
 addprocs(2)
@@ -97,7 +97,14 @@ result,tsks = epmapreduce!(zeros(Float32,10), SchedulerOptions(;reduce_trigger=e
 ```
 Note that the methods `complete_tasks`, `pending_tasks`, `reduced_tasks`, and `total_tasks` can be useful when designing the `reduce_trigger` method.
 """
-function epmapreduce!(result::T, options::SchedulerOptions, f::Function, tasks, args...; kwargs...) where {T}
+function epmapreduce!(
+    result::T,
+    options::SchedulerOptions,
+    f::Function,
+    tasks,
+    args...;
+    kwargs...,
+) where {T}
     options_init = copy(options)
 
     local epmap_eloop
@@ -110,11 +117,24 @@ function epmapreduce!(result::T, options::SchedulerOptions, f::Function, tasks, 
             options.zeros = ()->zeros(eltype(result), size(result))::T
         end
 
-        epmap_journal = journal_init(tasks, options.journal_init_callback; reduce=true)
+        epmap_journal = journal_init(tasks, options.journal_init_callback; reduce = true)
 
-        epmap_eloop = ElasticLoop(typeof(next_checkpoint(options.id, options.scratch)), tasks, options; isreduce=true)
+        epmap_eloop = ElasticLoop(
+            typeof(next_checkpoint(options.id, options.scratch)),
+            tasks,
+            options;
+            isreduce = true,
+        )
 
-        tsk_map = @async epmapreduce_map(f, result, epmap_eloop, epmap_journal, options, args...; kwargs...)
+        tsk_map = @async epmapreduce_map(
+            f,
+            result,
+            epmap_eloop,
+            epmap_journal,
+            options,
+            args...;
+            kwargs...,
+        )
 
         tsk_reduce = @async epmapreduce_reduce!(result, epmap_eloop, epmap_journal, options)
 
@@ -134,16 +154,33 @@ function epmapreduce!(result::T, options::SchedulerOptions, f::Function, tasks, 
     result, epmap_eloop.tsk_pool_timed_out
 end
 
-epmapreduce!(result, f::Function, tasks, args...; kwargs...) = epmapreduce!(result, SchedulerOptions(), f, tasks, args...; kwargs...)
+epmapreduce!(result, f::Function, tasks, args...; kwargs...) =
+    epmapreduce!(result, SchedulerOptions(), f, tasks, args...; kwargs...)
 
-function epmapreduce_fetch_apply(_localresult, ::Type{T}, epmapreduce_fetch, f, itsk, args...; kwargs...) where {T}
+function epmapreduce_fetch_apply(
+    _localresult,
+    ::Type{T},
+    epmapreduce_fetch,
+    f,
+    itsk,
+    args...;
+    kwargs...,
+) where {T}
     localresult = epmapreduce_fetch(_localresult)::T
     f(localresult, itsk, args...; kwargs...)
     nothing
 end
 
-function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, args...; kwargs...) where {T}
-    localresults = Dict{Int, Future}()
+function epmapreduce_map(
+    f,
+    results::T,
+    epmap_eloop,
+    epmap_journal,
+    options,
+    args...;
+    kwargs...,
+) where {T}
+    localresults = Dict{Int,Future}()
 
     checkpoint_orphans = Any[]
 
@@ -161,7 +198,7 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
         pid == -1 && break # pid=-1 is put onto the channel in the above elastic_loop when tsk_pool_done is full.
 
         if pid ∈ keys(localresults) # task loop has already run for this pid
-            put!(epmap_eloop.pid_channel_map_remove, (pid,false))
+            put!(epmap_eloop.pid_channel_map_remove, (pid, false))
             continue
         end
 
@@ -177,7 +214,7 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
         try
             preempt_channel_future = options.preempt_channel_future(pid)
         catch
-            @warn "failed to retreive preempt_channel_future.  checkpoint/restart functionality disabled."
+            @warn "failed to retrieve preempt_channel_future.  checkpoint/restart functionality disabled."
             preempt_channel_future = nothing
         end
 
@@ -185,16 +222,29 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
             while true
                 if hostname == ""
                     try
-                        hostname = remotecall_fetch_timeout(60, 1, 1, nothing, tsk->nothing, tsk->nothing, 0, options.gethostname, pid)
+                        hostname = remotecall_fetch_timeout(
+                            60,
+                            1,
+                            1,
+                            nothing,
+                            tsk->nothing,
+                            tsk->nothing,
+                            0,
+                            options.gethostname,
+                            pid,
+                        )
                     catch e
                         @warn "unable to determine hostname for pid=$pid within 60 seconds."
                         logerror(e, Logging.Warn)
                         if epmap_eloop.checkpoints[pid] !== nothing
-                            push!(epmap_eloop.reduce_checkpoints, epmap_eloop.checkpoints[pid])
+                            push!(
+                                epmap_eloop.reduce_checkpoints,
+                                epmap_eloop.checkpoints[pid],
+                            )
                         end
                         pop!(localresults, pid)
                         pop!(epmap_eloop.checkpoints, pid)
-                        put!(epmap_eloop.pid_channel_reduce_remove, (pid,true))
+                        put!(epmap_eloop.pid_channel_reduce_remove, (pid, true))
                         @debug "...finished cleanup for hostname failure for pid=$pid."
                         break
                     end
@@ -202,13 +252,15 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
 
                 @debug "map, pid=$pid, interrupted=$(epmap_eloop.interrupted), isempty(epmap_eloop.tsk_pool_todo)=$(isempty(epmap_eloop.tsk_pool_todo))"
                 @debug "epmap_eloop.is_reduce_triggered=$(epmap_eloop.is_reduce_triggered)"
-                if isempty(epmap_eloop.tsk_pool_todo) || epmap_eloop.interrupted || (epmap_eloop.is_reduce_triggered && !epmap_eloop.checkpoints_are_flushed)
+                if isempty(epmap_eloop.tsk_pool_todo) ||
+                   epmap_eloop.interrupted ||
+                   (epmap_eloop.is_reduce_triggered && !epmap_eloop.checkpoints_are_flushed)
                     if epmap_eloop.checkpoints[pid] !== nothing
                         push!(epmap_eloop.reduce_checkpoints, epmap_eloop.checkpoints[pid])
                     end
                     pop!(localresults, pid)
                     pop!(epmap_eloop.checkpoints, pid)
-                    put!(epmap_eloop.pid_channel_map_remove, (pid,false))
+                    put!(epmap_eloop.pid_channel_map_remove, (pid, false))
                     break
                 end
 
@@ -223,15 +275,54 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
 
                 # compute and reduce
                 try
-                    options.reporttasks && @info "running task $tsk on process $pid ($hostname); $(nworkers()) workers total; $(length(epmap_eloop.tsk_pool_todo)) tasks left in task-pool."
+                    options.reporttasks &&
+                        @info "running task $tsk on process $pid ($hostname); $(nworkers()) workers total; $(length(epmap_eloop.tsk_pool_todo)) tasks left in task-pool."
                     yield()
-                    journal_start!(epmap_journal, options.journal_task_callback; stage="tasks", tsk, pid, hostname)
-                    remotecall_func_wait_timeout(tsk_times, epmap_eloop, options, preempt_channel_future, options.checkpoint_task, options.restart_task, tsk, epmapreduce_fetch_apply, pid, localresults[pid], T, options.epmapreduce_fetch, f, tsk, args...; kwargs...)
-                    journal_stop!(epmap_journal, options.journal_task_callback; stage="tasks", tsk, pid, fault=false)
+                    journal_start!(
+                        epmap_journal,
+                        options.journal_task_callback;
+                        stage = "tasks",
+                        tsk,
+                        pid,
+                        hostname,
+                    )
+                    remotecall_func_wait_timeout(
+                        tsk_times,
+                        epmap_eloop,
+                        options,
+                        preempt_channel_future,
+                        options.checkpoint_task,
+                        options.restart_task,
+                        tsk,
+                        epmapreduce_fetch_apply,
+                        pid,
+                        localresults[pid],
+                        T,
+                        options.epmapreduce_fetch,
+                        f,
+                        tsk,
+                        args...;
+                        kwargs...,
+                    )
+                    journal_stop!(
+                        epmap_journal,
+                        options.journal_task_callback;
+                        stage = "tasks",
+                        tsk,
+                        pid,
+                        fault = false,
+                    )
                     @debug "...pid=$pid ($hostname),tsk=$tsk,nworkers()=$(nworkers()), tsk_pool_todo=$(epmap_eloop.tsk_pool_todo), tsk_pool_done=$(epmap_eloop.tsk_pool_done) -!"
                 catch e
                     @warn "pid=$pid ($hostname), task loop, caught exception during f eval"
-                    journal_stop!(epmap_journal, options.journal_task_callback; stage="tasks", tsk, pid, fault=false)
+                    journal_stop!(
+                        epmap_journal,
+                        options.journal_task_callback;
+                        stage = "tasks",
+                        tsk,
+                        pid,
+                        fault = false,
+                    )
                     if isa(e, TimeoutException) && options.skip_tasks_that_timeout
                         @warn "skipping task '$tsk' that timed out, compute/reduce step"
                         push!(epmap_eloop.tsk_pool_done, tsk)
@@ -239,16 +330,26 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
                     else
                         push!(epmap_eloop.tsk_pool_todo, tsk)
                     end
-                    r = handle_exception(e, pid, hostname, epmap_eloop.pid_failures, options.maxerrors, options.retries)
+                    r = handle_exception(
+                        e,
+                        pid,
+                        hostname,
+                        epmap_eloop.pid_failures,
+                        options.maxerrors,
+                        options.retries,
+                    )
                     epmap_eloop.interrupted = r.do_interrupt
                     epmap_eloop.errored = r.do_error
                     if r.do_break || r.do_interrupt
                         if epmap_eloop.checkpoints[pid] !== nothing
-                            push!(epmap_eloop.reduce_checkpoints, epmap_eloop.checkpoints[pid])
+                            push!(
+                                epmap_eloop.reduce_checkpoints,
+                                epmap_eloop.checkpoints[pid],
+                            )
                         end
                         pop!(localresults, pid)
                         pop!(epmap_eloop.checkpoints, pid)
-                        put!(epmap_eloop.pid_channel_map_remove, (pid,r.bad_pid))
+                        put!(epmap_eloop.pid_channel_map_remove, (pid, r.bad_pid))
                         break
                     end
                     continue # no need to checkpoint since the task failed and will be re-run (TODO: or abandoned)
@@ -258,14 +359,41 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
                 _next_checkpoint = next_checkpoint(options.id, options.scratch)
                 try
                     @debug "running checkpoint for task $tsk on process $pid; $(nworkers()) workers total; $(length(epmap_eloop.tsk_pool_todo)) tasks left in task-pool."
-                    journal_start!(epmap_journal; stage="checkpoints", tsk, pid, hostname)
-                    remotecall_wait_timeout(checkpoint_times, epmap_eloop.tsk_count, options.timeout_multiplier, nothing, tsk->nothing, tsk->nothing, 0, save_checkpoint, pid, options.save_checkpoint, options.epmapreduce_fetch, _next_checkpoint, localresults[pid], T)
-                    journal_stop!(epmap_journal; stage="checkpoints", tsk, pid, fault=false)
+                    journal_start!(epmap_journal; stage = "checkpoints", tsk, pid, hostname)
+                    remotecall_wait_timeout(
+                        checkpoint_times,
+                        epmap_eloop.tsk_count,
+                        options.timeout_multiplier,
+                        nothing,
+                        tsk->nothing,
+                        tsk->nothing,
+                        0,
+                        save_checkpoint,
+                        pid,
+                        options.save_checkpoint,
+                        options.epmapreduce_fetch,
+                        _next_checkpoint,
+                        localresults[pid],
+                        T,
+                    )
+                    journal_stop!(
+                        epmap_journal;
+                        stage = "checkpoints",
+                        tsk,
+                        pid,
+                        fault = false,
+                    )
                     @debug "... checkpoint, pid=$pid,tsk=$tsk,nworkers()=$(nworkers()), tsk_pool_todo=$(epmap_eloop.tsk_pool_todo) -!"
                     push!(epmap_eloop.tsk_pool_done, tsk)
                 catch e
                     @warn "pid=$pid ($hostname), checkpoint=$(epmap_eloop.checkpoints[pid]), task loop, caught exception during save_checkpoint"
-                    journal_stop!(epmap_journal; stage="checkpoints", tsk, pid, fault=true)
+                    journal_stop!(
+                        epmap_journal;
+                        stage = "checkpoints",
+                        tsk,
+                        pid,
+                        fault = true,
+                    )
                     @debug "pushing task onto tsk_pool_todo list"
                     if isa(e, TimeoutException) && options.skip_tasks_that_timeout
                         @warn "skipping task '$tsk' that timed out, checkpoint step"
@@ -275,7 +403,14 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
                         push!(epmap_eloop.tsk_pool_todo, tsk)
                     end
                     @debug "handling exception"
-                    r = handle_exception(e, pid, hostname, epmap_eloop.pid_failures, options.maxerrors, options.retries)
+                    r = handle_exception(
+                        e,
+                        pid,
+                        hostname,
+                        epmap_eloop.pid_failures,
+                        options.maxerrors,
+                        options.retries,
+                    )
                     @debug "done handling exception"
                     epmap_eloop.interrupted = r.do_interrupt
                     epmap_eloop.errored = r.do_error
@@ -290,14 +425,17 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
                     if r.do_break || r.do_interrupt
                         @debug "epmap_eloop.checkpoints[$pid]", epmap_eloop.checkpoints[pid]
                         if epmap_eloop.checkpoints[pid] !== nothing
-                            push!(epmap_eloop.reduce_checkpoints, epmap_eloop.checkpoints[pid])
+                            push!(
+                                epmap_eloop.reduce_checkpoints,
+                                epmap_eloop.checkpoints[pid],
+                            )
                         end
                         @debug "popping localresults"
                         pop!(localresults, pid)
                         @debug "popping checkpoints"
                         pop!(epmap_eloop.checkpoints, pid)
                         @debug "returning pid to elastic loop"
-                        put!(epmap_eloop.pid_channel_map_remove, (pid,r.bad_pid))
+                        put!(epmap_eloop.pid_channel_map_remove, (pid, r.bad_pid))
                         @debug "done returning pid to elastic loop"
                         break
                     end
@@ -305,38 +443,85 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
                     # populate local reduction with the previous checkpoint since we will re-run the task.
                     if epmap_eloop.checkpoints[pid] === nothing
                         @debug "re-zeroing local result (no existing checkpoints)"
-                        localresults[pid] = remotecall_default_threadpool(options.zeros, pid)
+                        localresults[pid] =
+                            remotecall_default_threadpool(options.zeros, pid)
                     else
                         @debug "re-setting localresult to the previously saved checkpoint"
-                        localresults[pid] = remotecall_default_threadpool(load_checkpoint, pid, options.load_checkpoint, epmap_eloop.checkpoints[pid], T)
+                        localresults[pid] = remotecall_default_threadpool(
+                            load_checkpoint,
+                            pid,
+                            options.load_checkpoint,
+                            epmap_eloop.checkpoints[pid],
+                            T,
+                        )
                     end
 
                     continue # there is no new checkpoint, and we need to keep the old checkpoint
                 end
 
                 # delete old checkpoint
-                old_checkpoint,epmap_eloop.checkpoints[pid] = get(epmap_eloop.checkpoints, pid, nothing),_next_checkpoint
+                old_checkpoint, epmap_eloop.checkpoints[pid] =
+                    get(epmap_eloop.checkpoints, pid, nothing), _next_checkpoint
                 try
                     if old_checkpoint !== nothing
                         @debug "deleting old checkpoint"
-                        journal_start!(epmap_journal; stage="rmcheckpoints", tsk, pid, hostname)
-                        options.keepcheckpoints || remotecall_wait_timeout(rm_times, epmap_eloop.tsk_count, options.timeout_multiplier, nothing, tsk->nothing, tsk->nothing, 0, options.rm_checkpoint, pid, old_checkpoint)
-                        journal_stop!(epmap_journal; stage="rmcheckpoint", tsk, pid, fault=false)
+                        journal_start!(
+                            epmap_journal;
+                            stage = "rmcheckpoints",
+                            tsk,
+                            pid,
+                            hostname,
+                        )
+                        options.keepcheckpoints || remotecall_wait_timeout(
+                            rm_times,
+                            epmap_eloop.tsk_count,
+                            options.timeout_multiplier,
+                            nothing,
+                            tsk->nothing,
+                            tsk->nothing,
+                            0,
+                            options.rm_checkpoint,
+                            pid,
+                            old_checkpoint,
+                        )
+                        journal_stop!(
+                            epmap_journal;
+                            stage = "rmcheckpoint",
+                            tsk,
+                            pid,
+                            fault = false,
+                        )
                     end
                 catch e
                     @warn "pid=$pid ($hostname), task loop, caught exception during remove checkpoint, there may be stray check-point files that will be deleted later"
                     push!(checkpoint_orphans, old_checkpoint)
-                    journal_stop!(epmap_journal; stage="checkpoints", tsk, pid, fault=true)
-                    r = handle_exception(e, pid, hostname, epmap_eloop.pid_failures, options.maxerrors, options.retries)
+                    journal_stop!(
+                        epmap_journal;
+                        stage = "checkpoints",
+                        tsk,
+                        pid,
+                        fault = true,
+                    )
+                    r = handle_exception(
+                        e,
+                        pid,
+                        hostname,
+                        epmap_eloop.pid_failures,
+                        options.maxerrors,
+                        options.retries,
+                    )
                     epmap_eloop.interrupted = r.do_interrupt
                     epmap_eloop.errored = r.do_error
                     if r.do_break || r.do_interrupt
                         if epmap_eloop.checkpoints[pid] !== nothing
-                            push!(epmap_eloop.reduce_checkpoints, epmap_eloop.checkpoints[pid])
+                            push!(
+                                epmap_eloop.reduce_checkpoints,
+                                epmap_eloop.checkpoints[pid],
+                            )
                         end
                         pop!(localresults, pid)
                         pop!(epmap_eloop.checkpoints, pid)
-                        put!(epmap_eloop.pid_channel_map_remove, (pid,r.bad_pid))
+                        put!(epmap_eloop.pid_channel_map_remove, (pid, r.bad_pid))
                         break
                     end
                 end
@@ -345,7 +530,8 @@ function epmapreduce_map(f, results::T, epmap_eloop, epmap_journal, options, arg
             @warn "map, uncaught exception in worker loop for pid=$pid"
             logerror(e, Logging.Warn)
             @debug "map, putting $pid onto remove channel"
-            isopen(epmap_eloop.pid_channel_map_remove) && put!(epmap_eloop.pid_channel_map_remove, (pid,true))
+            isopen(epmap_eloop.pid_channel_map_remove) &&
+                put!(epmap_eloop.pid_channel_map_remove, (pid, true))
             @debug "map, done putting $pid onto remove channel"
         end
     end
@@ -386,11 +572,21 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
 
         hostname = ""
         try
-            hostname = remotecall_fetch_timeout(60, 1, 1, nothing, tsk->nothing, tsk->nothing, 0, options.gethostname, pid)
+            hostname = remotecall_fetch_timeout(
+                60,
+                1,
+                1,
+                nothing,
+                tsk->nothing,
+                tsk->nothing,
+                0,
+                options.gethostname,
+                pid,
+            )
         catch e
             @warn "unable to determine host name for pid=$pid"
             logerror(e, Logging.Warn)
-            put!(epmap_eloop.pid_channel_reduce_remove, (pid,true))
+            put!(epmap_eloop.pid_channel_reduce_remove, (pid, true))
             continue
         end
 
@@ -405,7 +601,10 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
                 lock(l)
                 @debug "reduce, got lock on pid=$pid"
 
-                n_checkpoints = epmap_eloop.is_reduce_triggered ? length(epmap_eloop.reduce_checkpoints_snapshot) : length(epmap_eloop.reduce_checkpoints)
+                n_checkpoints =
+                    epmap_eloop.is_reduce_triggered ?
+                    length(epmap_eloop.reduce_checkpoints_snapshot) :
+                    length(epmap_eloop.reduce_checkpoints)
 
                 @debug "reduce, pid=$pid, at exit condition, n_checkpoints=$n_checkpoints"
                 if n_checkpoints < 2
@@ -413,7 +612,7 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
                     @debug "reduce, popping pid=$pid from dirty list"
                     pop!(epmap_eloop.reduce_checkpoints_is_dirty, pid)
                     @debug "reduce, putting $pid onto reduce remove channel"
-                    put!(epmap_eloop.pid_channel_reduce_remove, (pid,false))
+                    put!(epmap_eloop.pid_channel_reduce_remove, (pid, false))
                     @debug "reduce, done putting $pid onto reduce remove channel"
                     break
                 end
@@ -426,8 +625,12 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
                         @debug "reduce, popping first checkpoint, pid=$pid"
                         if epmap_eloop.is_reduce_triggered
                             checkpoint1 = popfirst!(epmap_eloop.reduce_checkpoints_snapshot)
-                            icheckpoint1 = findfirst(checkpoint->checkpoint == checkpoint1, epmap_eloop.reduce_checkpoints)
-                            icheckpoint1 === nothing || deleteat!(epmap_eloop.reduce_checkpoints, icheckpoint1)
+                            icheckpoint1 = findfirst(
+                                checkpoint->checkpoint == checkpoint1,
+                                epmap_eloop.reduce_checkpoints,
+                            )
+                            icheckpoint1 === nothing ||
+                                deleteat!(epmap_eloop.reduce_checkpoints, icheckpoint1)
                         else
                             checkpoint1 = popfirst!(epmap_eloop.reduce_checkpoints)
                         end
@@ -446,8 +649,12 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
                         @debug "reduce, popping second checkpoint, pid=$pid"
                         if epmap_eloop.is_reduce_triggered
                             checkpoint2 = popfirst!(epmap_eloop.reduce_checkpoints_snapshot)
-                            icheckpoint2 = findfirst(checkpoint->checkpoint == checkpoint2, epmap_eloop.reduce_checkpoints)
-                            icheckpoint2 === nothing || deleteat!(epmap_eloop.reduce_checkpoints, icheckpoint2)
+                            icheckpoint2 = findfirst(
+                                checkpoint->checkpoint == checkpoint2,
+                                epmap_eloop.reduce_checkpoints,
+                            )
+                            icheckpoint2 === nothing ||
+                                deleteat!(epmap_eloop.reduce_checkpoints, icheckpoint2)
                         else
                             checkpoint2 = popfirst!(epmap_eloop.reduce_checkpoints)
                         end
@@ -456,7 +663,8 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
                         @warn "reduce, unable to pop checkpoint 2"
                         logerror(e, Logging.Warn)
                         push!(epmap_eloop.reduce_checkpoints, checkpoint1)
-                        epmap_eloop.is_reduce_triggered && push!(epmap_eloop.reduce_checkpoints_snapshot, checkpoint1)
+                        epmap_eloop.is_reduce_triggered &&
+                            push!(epmap_eloop.reduce_checkpoints_snapshot, checkpoint1)
                         epmap_eloop.reduce_checkpoints_is_dirty[pid] = false
                         unlock(l)
                         @debug "reduce, released lock on pid=$pid"
@@ -472,7 +680,11 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
                         @warn "reduce, unable to create checkpoint 3"
                         logerror(e, Logging.Warn)
                         push!(epmap_eloop.reduce_checkpoints, checkpoint1, checkpoint2)
-                        epmap_eloop.is_reduce_triggered && push!(epmap_eloop.reduce_checkpoints_snapshot, checkpoint1, checkpoint2)
+                        epmap_eloop.is_reduce_triggered && push!(
+                            epmap_eloop.reduce_checkpoints_snapshot,
+                            checkpoint1,
+                            checkpoint2,
+                        )
                         epmap_eloop.reduce_checkpoints_is_dirty[pid] = false
                         unlock(l)
                         @debug "reduce, released lock on pid=$pid"
@@ -489,24 +701,66 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
 
                 try
                     @debug "reducing into checkpoint3, pid=$pid" checkpoint3
-                    journal_start!(epmap_journal; stage="reduce", tsk=0, pid, hostname)
+                    journal_start!(epmap_journal; stage = "reduce", tsk = 0, pid, hostname)
                     # We don't have a good way for estimating the number of reduction tasks (due to the dynamic nature of the resources), so we choose an arbibrary number (10).
-                    remotecall_wait_timeout(reduce_times, 10, options.timeout_multiplier, nothing, tsk->nothing, tsk->nothing, 0, reduce, pid, options.reducer!, options.save_checkpoint, options.epmapreduce_fetch, options.load_checkpoint, checkpoint1, checkpoint2, checkpoint3, T)
-                    journal_stop!(epmap_journal; stage="reduce", tsk=0, pid, fault=false)
+                    remotecall_wait_timeout(
+                        reduce_times,
+                        10,
+                        options.timeout_multiplier,
+                        nothing,
+                        tsk->nothing,
+                        tsk->nothing,
+                        0,
+                        reduce,
+                        pid,
+                        options.reducer!,
+                        options.save_checkpoint,
+                        options.epmapreduce_fetch,
+                        options.load_checkpoint,
+                        checkpoint1,
+                        checkpoint2,
+                        checkpoint3,
+                        T,
+                    )
+                    journal_stop!(
+                        epmap_journal;
+                        stage = "reduce",
+                        tsk = 0,
+                        pid,
+                        fault = false,
+                    )
                     push!(epmap_eloop.reduce_checkpoints, checkpoint3)
-                    epmap_eloop.is_reduce_triggered && push!(epmap_eloop.reduce_checkpoints_snapshot, checkpoint3)
+                    epmap_eloop.is_reduce_triggered &&
+                        push!(epmap_eloop.reduce_checkpoints_snapshot, checkpoint3)
                     @debug "pushed reduced checkpoint3, pid=$pid" checkpoint3
                 catch e
                     push!(epmap_eloop.reduce_checkpoints, checkpoint1, checkpoint2)
-                    epmap_eloop.is_reduce_triggered && push!(epmap_eloop.reduce_checkpoints_snapshot, checkpoint1, checkpoint2)
+                    epmap_eloop.is_reduce_triggered && push!(
+                        epmap_eloop.reduce_checkpoints_snapshot,
+                        checkpoint1,
+                        checkpoint2,
+                    )
                     @warn "pid=$pid ($hostname), reduce loop, caught exception during reduce"
-                    r = handle_exception(e, pid, hostname, epmap_eloop.pid_failures, options.maxerrors, options.retries)
-                    journal_stop!(epmap_journal; stage="reduce", tsk=0, pid, fault=true)
+                    r = handle_exception(
+                        e,
+                        pid,
+                        hostname,
+                        epmap_eloop.pid_failures,
+                        options.maxerrors,
+                        options.retries,
+                    )
+                    journal_stop!(
+                        epmap_journal;
+                        stage = "reduce",
+                        tsk = 0,
+                        pid,
+                        fault = true,
+                    )
                     epmap_eloop.interrupted = r.do_interrupt
                     epmap_eloop.errored = r.do_error
                     if r.do_break || r.do_interrupt
                         pop!(epmap_eloop.reduce_checkpoints_is_dirty, pid)
-                        put!(epmap_eloop.pid_channel_reduce_remove, (pid,r.bad_pid))
+                        put!(epmap_eloop.pid_channel_reduce_remove, (pid, r.bad_pid))
                         epmap_eloop.reduce_checkpoints_is_dirty[pid] = false
                         break
                     end
@@ -516,22 +770,54 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
 
                 # remove checkpoint 1
                 try
-                    options.keepcheckpoints || @debug "removing checkpoint 1, pid=$pid" checkpoint1
-                    journal_start!(epmap_journal; stage="reduce", tsk=0, pid, hostname)
+                    options.keepcheckpoints ||
+                        @debug "removing checkpoint 1, pid=$pid" checkpoint1
+                    journal_start!(epmap_journal; stage = "reduce", tsk = 0, pid, hostname)
                     # We don't have a good way for estimating the number of deletion tasks (due to the dynamic nature of the resources), so we choose an arbibrary number (10).
-                    options.keepcheckpoints || remotecall_wait_timeout(rm_times, 10, options.timeout_multiplier, nothing, tsk->nothing, tsk->nothing,  0, options.rm_checkpoint, pid, checkpoint1)
-                    journal_stop!(epmap_journal; stage="reduce", tsk=0, pid, fault=false)
-                    options.keepcheckpoints || @debug "removed checkpoint 1, pid=$pid" checkpoint1
+                    options.keepcheckpoints || remotecall_wait_timeout(
+                        rm_times,
+                        10,
+                        options.timeout_multiplier,
+                        nothing,
+                        tsk->nothing,
+                        tsk->nothing,
+                        0,
+                        options.rm_checkpoint,
+                        pid,
+                        checkpoint1,
+                    )
+                    journal_stop!(
+                        epmap_journal;
+                        stage = "reduce",
+                        tsk = 0,
+                        pid,
+                        fault = false,
+                    )
+                    options.keepcheckpoints ||
+                        @debug "removed checkpoint 1, pid=$pid" checkpoint1
                 catch e
                     @warn "pid=$pid ($hostname), reduce loop, caught exception during remove checkpoint 1"
-                    r = handle_exception(e, pid, hostname, epmap_eloop.pid_failures, options.maxerrors, options.retries)
-                    journal_stop!(epmap_journal; stage="reduce", tsk=0, pid, fault=true)
+                    r = handle_exception(
+                        e,
+                        pid,
+                        hostname,
+                        epmap_eloop.pid_failures,
+                        options.maxerrors,
+                        options.retries,
+                    )
+                    journal_stop!(
+                        epmap_journal;
+                        stage = "reduce",
+                        tsk = 0,
+                        pid,
+                        fault = true,
+                    )
                     push!(orphans_remove, checkpoint1, checkpoint2)
                     epmap_eloop.interrupted = r.do_interrupt
                     epmap_eloop.errored = r.do_error
                     if r.do_break || r.do_interrupt
                         pop!(epmap_eloop.reduce_checkpoints_is_dirty, pid)
-                        put!(epmap_eloop.pid_channel_reduce_remove, (pid,r.bad_pid))
+                        put!(epmap_eloop.pid_channel_reduce_remove, (pid, r.bad_pid))
                         break
                     end
                     epmap_eloop.reduce_checkpoints_is_dirty[pid] = false
@@ -540,22 +826,54 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
 
                 # remove checkpoint 2
                 try
-                    options.keepcheckpoints || @debug "removing checkpoint 2, pid=$pid" checkpoint2
-                    journal_start!(epmap_journal; stage="reduce", tsk=0, pid, hostname)
+                    options.keepcheckpoints ||
+                        @debug "removing checkpoint 2, pid=$pid" checkpoint2
+                    journal_start!(epmap_journal; stage = "reduce", tsk = 0, pid, hostname)
                     # We don't have a good way for estimating the number of deletion tasks (due to the dynamic nature of the resources), so we choose an arbibrary number (10).
-                    options.keepcheckpoints || remotecall_wait_timeout(rm_times, 10, options.timeout_multiplier, nothing, tsk->nothing, tsk->nothing, 0, options.rm_checkpoint, pid, checkpoint2)
-                    journal_stop!(epmap_journal; stage="reduce", tsk=0, pid, fault=false)
-                    options.keepcheckpoints || @debug "removed checkpoint 2, pid=$pid" checkpoint2
+                    options.keepcheckpoints || remotecall_wait_timeout(
+                        rm_times,
+                        10,
+                        options.timeout_multiplier,
+                        nothing,
+                        tsk->nothing,
+                        tsk->nothing,
+                        0,
+                        options.rm_checkpoint,
+                        pid,
+                        checkpoint2,
+                    )
+                    journal_stop!(
+                        epmap_journal;
+                        stage = "reduce",
+                        tsk = 0,
+                        pid,
+                        fault = false,
+                    )
+                    options.keepcheckpoints ||
+                        @debug "removed checkpoint 2, pid=$pid" checkpoint2
                 catch e
                     @warn "pid=$pid ($hostname), reduce loop, caught exception during remove checkpoint 2"
-                    r = handle_exception(e, pid, hostname, epmap_eloop.pid_failures, options.maxerrors, options.retries)
-                    journal_stop!(epmap_journal; stage="reduce", tsk=0, pid, fault=true)
+                    r = handle_exception(
+                        e,
+                        pid,
+                        hostname,
+                        epmap_eloop.pid_failures,
+                        options.maxerrors,
+                        options.retries,
+                    )
+                    journal_stop!(
+                        epmap_journal;
+                        stage = "reduce",
+                        tsk = 0,
+                        pid,
+                        fault = true,
+                    )
                     push!(orphans_remove, checkpoint2)
                     epmap_eloop.interrupted = r.do_interrupt
                     epmap_eloop.errored = r.do_error
                     if r.do_break || r.do_interrupt
                         pop!(epmap_eloop.reduce_checkpoints_is_dirty, pid)
-                        put!(epmap_eloop.pid_channel_reduce_remove, (pid,r.bad_pid))
+                        put!(epmap_eloop.pid_channel_reduce_remove, (pid, r.bad_pid))
                         break
                     end
                 end
@@ -566,18 +884,27 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
             @warn "reduce, uncaught exception in worker loop for pid=$pid"
             logerror(e, Logging.Warn)
             @debug "reduce, putting $pid onto remove channel"
-            isopen(epmap_eloop.pid_channel_reduce_remove) && put!(epmap_eloop.pid_channel_reduce_remove, (pid,true))
+            isopen(epmap_eloop.pid_channel_reduce_remove) &&
+                put!(epmap_eloop.pid_channel_reduce_remove, (pid, true))
             @debug "reduce, done putting $pid onto remove channel"
         end
     end
     @debug "reduce, exited the reduce worker loop"
 
-    length(epmap_eloop.reduce_checkpoints) == 0 && @warn "there are no checkpoints to reduce indicating that no tasks were run"
+    length(epmap_eloop.reduce_checkpoints) == 0 &&
+        @warn "there are no checkpoints to reduce indicating that no tasks were run"
 
-    for i in 1:10
+    for i = 1:10
         try
             if length(epmap_eloop.reduce_checkpoints) > 0
-                options.reducer!(result, load_checkpoint(options.load_checkpoint, epmap_eloop.reduce_checkpoints[1], T))
+                options.reducer!(
+                    result,
+                    load_checkpoint(
+                        options.load_checkpoint,
+                        epmap_eloop.reduce_checkpoints[1],
+                        T,
+                    ),
+                )
             end
             break
         catch e
@@ -615,7 +942,16 @@ function epmapreduce_reduce!(result::T, epmap_eloop, epmap_journal, options) whe
 end
 
 # Helper functions for reduce operations
-function reduce(reducer!, save_checkpoint_method, fetch_method, load_checkpoint_method, checkpoint1, checkpoint2, checkpoint3, ::Type{T}) where {T}
+function reduce(
+    reducer!,
+    save_checkpoint_method,
+    fetch_method,
+    load_checkpoint_method,
+    checkpoint1,
+    checkpoint2,
+    checkpoint3,
+    ::Type{T},
+) where {T}
     @debug "reduce, load checkpoint 1"
     c1 = load_checkpoint(load_checkpoint_method, checkpoint1, T)
     @debug "reduce, load checkpoint 2"
@@ -628,8 +964,15 @@ function reduce(reducer!, save_checkpoint_method, fetch_method, load_checkpoint_
     nothing
 end
 
-save_checkpoint(save_checkpoint_method, fetch_method, checkpoint, _localresult, ::Type{T}) where {T} = (save_checkpoint_method(checkpoint, fetch_method(_localresult)::T); nothing)
-load_checkpoint(load_checkpoint_method, checkpoint, ::Type{T}) where {T} = load_checkpoint_method(checkpoint)::T
+save_checkpoint(
+    save_checkpoint_method,
+    fetch_method,
+    checkpoint,
+    _localresult,
+    ::Type{T},
+) where {T} = (save_checkpoint_method(checkpoint, fetch_method(_localresult)::T); nothing)
+load_checkpoint(load_checkpoint_method, checkpoint, ::Type{T}) where {T} =
+    load_checkpoint_method(checkpoint)::T
 
 # Checkpoint ID generation
 let CID::Int = 1
@@ -641,5 +984,8 @@ let SID::Int = 1
     next_scratch_index(n) = (id = clamp(SID, 1, n); SID = id == n ? 1 : id+1; id)
 end
 function next_checkpoint(id, scratch)
-    joinpath(scratch[next_scratch_index(length(scratch))], string("checkpoint-", id, "-", next_checkpoint_id()))
+    joinpath(
+        scratch[next_scratch_index(length(scratch))],
+        string("checkpoint-", id, "-", next_checkpoint_id()),
+    )
 end

@@ -1,7 +1,7 @@
 # Worker management and initialization functions
 
 function load_modules_on_new_workers(pid)
-    _names = names(Main; imported=true)
+    _names = names(Main; imported = true)
     for _name in _names
         try
             _obj = Base.eval(Main, _name)
@@ -18,7 +18,10 @@ end
 
 function load_functions_on_new_workers(pid)
     ignore = (Symbol("@enter"), Symbol("@run"), :ans, :eval, :include, :vscodedisplay)
-    _names = filter(name->name ∉ ignore && isa(Base.eval(Main, name), Function), names(Main; imported=true))
+    _names = filter(
+        name->name ∉ ignore && isa(Base.eval(Main, name), Function),
+        names(Main; imported = true),
+    )
 
     for _name in _names
         try

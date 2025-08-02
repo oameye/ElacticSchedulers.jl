@@ -28,18 +28,24 @@
         Schedulers.default_load_checkpoint(checkpoint)
     end
 
-    a,b = 2,3
+    a, b = 2, 3
 
-    tmpdir = mktempdir(;cleanup=false)
+    tmpdir = mktempdir(; cleanup = false)
 
-    options = SchedulerOptions(;maxworkers=5, scratch=tmpdir, load_checkpoint=test_load_checkpoint, save_checkpoint = test_save_checkpoint, retries=0)
-    x,tsks = epmapreduce!(zeros(Float32,10), options, foo7b, 1:100, a, b)
+    options = SchedulerOptions(;
+        maxworkers = 5,
+        scratch = tmpdir,
+        load_checkpoint = test_load_checkpoint,
+        save_checkpoint = test_save_checkpoint,
+        retries = 0,
+    )
+    x, tsks = epmapreduce!(zeros(Float32, 10), options, foo7b, 1:100, a, b)
 
     rmprocs(workers())
 
     @test x ≈ sum(a*b*[1:100;]) * ones(10)
-    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x";readdir(tmpdir)]) == 0
-    rm(tmpdir; recursive=true, force=true)
+    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x"; readdir(tmpdir)]) == 0
+    rm(tmpdir; recursive = true, force = true)
 end
 
 @testset "pmapreduce, cluster with ErrorException during checkpoint and retries=1" begin
@@ -71,18 +77,24 @@ end
         Schedulers.default_load_checkpoint(checkpoint)
     end
 
-    a,b = 2,3
+    a, b = 2, 3
 
-    tmpdir = mktempdir(;cleanup=false)
+    tmpdir = mktempdir(; cleanup = false)
 
-    options = SchedulerOptions(;maxworkers=5, scratch=tmpdir, load_checkpoint=test_load_checkpoint, save_checkpoint = test_save_checkpoint, retries=1)
-    x,tsks = epmapreduce!(zeros(Float32,10), options, foo7b, 1:100, a, b)
+    options = SchedulerOptions(;
+        maxworkers = 5,
+        scratch = tmpdir,
+        load_checkpoint = test_load_checkpoint,
+        save_checkpoint = test_save_checkpoint,
+        retries = 1,
+    )
+    x, tsks = epmapreduce!(zeros(Float32, 10), options, foo7b, 1:100, a, b)
 
     rmprocs(workers())
 
     @test x ≈ sum(a*b*[1:100;]) * ones(10)
-    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x";readdir(tmpdir)]) == 0
-    rm(tmpdir; recursive=true, force=true)
+    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x"; readdir(tmpdir)]) == 0
+    rm(tmpdir; recursive = true, force = true)
 end
 
 @testset "pmapreduce, cluster with RemoteException during tasks" begin
@@ -100,18 +112,24 @@ end
         nothing
     end
 
-    a,b = 2,3
+    a, b = 2, 3
 
-    tmpdir = mktempdir(;cleanup=false)
+    tmpdir = mktempdir(; cleanup = false)
 
-    options = SchedulerOptions(;minworkers=5, maxworkers=5, scratch=tmpdir, retries=0, maxerrors=typemax(Int))
-    x,tsks = epmapreduce!(zeros(Float32,10), options, foo8, 1:10, a, b)
+    options = SchedulerOptions(;
+        minworkers = 5,
+        maxworkers = 5,
+        scratch = tmpdir,
+        retries = 0,
+        maxerrors = typemax(Int),
+    )
+    x, tsks = epmapreduce!(zeros(Float32, 10), options, foo8, 1:10, a, b)
 
     rmprocs(workers())
 
     @test x ≈ sum(a*b*[1:10;]) * ones(10)
-    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x";readdir(tmpdir)]) == 0
-    rm(tmpdir; recursive=true, force=true)
+    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x"; readdir(tmpdir)]) == 0
+    rm(tmpdir; recursive = true, force = true)
 end
 
 @testset "pmapreduce, cluster with RemoteException during tasks, and max errors triggered" begin
@@ -130,17 +148,27 @@ end
         nothing
     end
 
-    a,b = 2,3
+    a, b = 2, 3
 
-    tmpdir = mktempdir(;cleanup=false)
+    tmpdir = mktempdir(; cleanup = false)
 
     _pid = workers()[randperm(nworkers())[1]]
     toggle = remotecall_wait(()->[true], _pid)
-    options = SchedulerOptions(; maxworkers=5, scratch=tmpdir, retries=1, maxerrors=1)
-    @test_throws Exception epmapreduce!(zeros(Float32,10), options, foo9, 1:10, a, b, toggle, _pid)
+    options =
+        SchedulerOptions(; maxworkers = 5, scratch = tmpdir, retries = 1, maxerrors = 1)
+    @test_throws Exception epmapreduce!(
+        zeros(Float32, 10),
+        options,
+        foo9,
+        1:10,
+        a,
+        b,
+        toggle,
+        _pid,
+    )
     rmprocs(workers())
 
-    rm(tmpdir; recursive=true, force=true)
+    rm(tmpdir; recursive = true, force = true)
 end
 
 @testset "pmapreduce, cluster with ProcessExitedException during reduce" begin
@@ -164,14 +192,14 @@ end
         nothing
     end
 
-    a,b = 2,3
-    tmpdir = mktempdir(;cleanup=false)
-    options = SchedulerOptions(;maxworkers=5, scratch=tmpdir, reducer! = myreducer!)
-    x,tsks = epmapreduce!(zeros(Float32,10), options, foo9b, 1:10, a, b)
+    a, b = 2, 3
+    tmpdir = mktempdir(; cleanup = false)
+    options = SchedulerOptions(; maxworkers = 5, scratch = tmpdir, reducer! = myreducer!)
+    x, tsks = epmapreduce!(zeros(Float32, 10), options, foo9b, 1:10, a, b)
     rmprocs(workers())
     @test x ≈ sum(a*b*[1:10;]) * ones(10)
-    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x";readdir(tmpdir)]) == 0
-    rm(tmpdir; recursive=true)
+    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x"; readdir(tmpdir)]) == 0
+    rm(tmpdir; recursive = true)
 end
 
 @testset "pmapreduce, cluster with RemoteException during reduce" begin
@@ -191,14 +219,14 @@ end
         nothing
     end
 
-    a,b = 2,3
-    tmpdir = mktempdir(;cleanup=false)
-    options = SchedulerOptions(;maxworkers=5, scratch=tmpdir, reducer! = myreducer!)
-    x,tsks = epmapreduce!(zeros(Float32,10), options, foo9c, 1:10, a, b)
+    a, b = 2, 3
+    tmpdir = mktempdir(; cleanup = false)
+    options = SchedulerOptions(; maxworkers = 5, scratch = tmpdir, reducer! = myreducer!)
+    x, tsks = epmapreduce!(zeros(Float32, 10), options, foo9c, 1:10, a, b)
     rmprocs(workers())
     @test x ≈ sum(a*b*[1:10;]) * ones(10)
-    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x";readdir(tmpdir)]) == 0
-    rm(tmpdir; recursive=true)
+    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x"; readdir(tmpdir)]) == 0
+    rm(tmpdir; recursive = true)
 end
 
 @testset "pmapreduce, cluster with RemoteException during delete checkpoints" begin
@@ -218,12 +246,12 @@ end
         nothing
     end
 
-    a,b = 2,3
-    tmpdir = mktempdir(;cleanup=false)
-    options = SchedulerOptions(;maxworkers=5, scratch=tmpdir, rm_checkpoint = myrm)
-    x,tsks = epmapreduce!(zeros(Float32,10), options, foo9d, 1:10, a, b)
+    a, b = 2, 3
+    tmpdir = mktempdir(; cleanup = false)
+    options = SchedulerOptions(; maxworkers = 5, scratch = tmpdir, rm_checkpoint = myrm)
+    x, tsks = epmapreduce!(zeros(Float32, 10), options, foo9d, 1:10, a, b)
     rmprocs(workers())
     @test x ≈ sum(a*b*[1:10;]) * ones(10)
-    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x";readdir(tmpdir)]) == 0
-    rm(tmpdir; recursive=true)
+    @test mapreduce(file->startswith(file, "checkpoint"), +, ["x"; readdir(tmpdir)]) == 0
+    rm(tmpdir; recursive = true)
 end

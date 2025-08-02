@@ -15,8 +15,8 @@
         write(joinpath(tempdir(), "task-$s-$tsk.txt"), "$tsk, $(myid())")
     end
 
-    options = SchedulerOptions(;maxworkers=5)
-    journal,tsks = epmap(options, foo5c, 1:20, s)
+    options = SchedulerOptions(; maxworkers = 5)
+    journal, tsks = epmap(options, foo5c, 1:20, s)
     @test isempty(tsks)
     rm(joinpath(tempdir(), "touch.txt"))
 
@@ -40,8 +40,8 @@ end
         write(joinpath(tempdir(), "task-$s-$tsk.txt"), "$tsk, $(myid())")
     end
 
-    options = SchedulerOptions(;maxworkers=5, skip_tasks_that_timeout=true)
-    journal,tsks = epmap(options, foo5c, 1:20, s)
+    options = SchedulerOptions(; maxworkers = 5, skip_tasks_that_timeout = true)
+    journal, tsks = epmap(options, foo5c, 1:20, s)
     @test tsks == [20]
 
     for tsk = 1:20
@@ -68,11 +68,11 @@ end
         nothing
     end
 
-    tmpdirs = [mktempdir(;cleanup=false) for i=1:3]
+    tmpdirs = [mktempdir(; cleanup = false) for i = 1:3]
 
-    a,b = 2,3
-    options = SchedulerOptions(;scratch=tmpdirs, keepcheckpoints=true)
-    x,tsks = epmapreduce!(zeros(Float32,10), options, foo17, 1:100, a; b=b)
+    a, b = 2, 3
+    options = SchedulerOptions(; scratch = tmpdirs, keepcheckpoints = true)
+    x, tsks = epmapreduce!(zeros(Float32, 10), options, foo17, 1:100, a; b = b)
     rm(joinpath(tempdir(), "touch.txt"))
     @test isempty(tsks)
 
@@ -80,12 +80,12 @@ end
     ncheckpoints_average = sum(ncheckpoints) / 3
     for i = 1:3
         @test ncheckpoints[i] > 0
-        @test (ncheckpoints[i] - ncheckpoints_average) < .1*ncheckpoints_average
+        @test (ncheckpoints[i] - ncheckpoints_average) < 0.1*ncheckpoints_average
     end
 
     rmprocs(workers())
     @test x ≈ (sum(a*b*[1:100;])) * ones(10)
-    rm.(tmpdirs; recursive=true, force=true)
+    rm.(tmpdirs; recursive = true, force = true)
 end
 
 @testset "epmapreduce, timeout during f eval, and skip_tasks_that_timeout=true" begin
@@ -101,21 +101,25 @@ end
         nothing
     end
 
-    tmpdirs = [mktempdir(;cleanup=false) for i=1:3]
+    tmpdirs = [mktempdir(; cleanup = false) for i = 1:3]
 
-    a,b = 2,3
-    options = SchedulerOptions(;scratch=tmpdirs, keepcheckpoints=true, skip_tasks_that_timeout=true)
-    x,tsks = epmapreduce!(zeros(Float32,10), options, foo17, 1:100, a; b=b)
+    a, b = 2, 3
+    options = SchedulerOptions(;
+        scratch = tmpdirs,
+        keepcheckpoints = true,
+        skip_tasks_that_timeout = true,
+    )
+    x, tsks = epmapreduce!(zeros(Float32, 10), options, foo17, 1:100, a; b = b)
     @test tsks == [20]
 
     ncheckpoints = [length(readdir(tmpdir)) for tmpdir in tmpdirs]
     ncheckpoints_average = sum(ncheckpoints) / 3
     for i = 1:3
         @test ncheckpoints[i] > 0
-        @test (ncheckpoints[i] - ncheckpoints_average) < .1*ncheckpoints_average
+        @test (ncheckpoints[i] - ncheckpoints_average) < 0.1*ncheckpoints_average
     end
 
     rmprocs(workers())
     @test x ≈ (sum(a*b*[1:100;]) - a*b*20) * ones(10)
-    rm.(tmpdirs; recursive=true, force=true)
+    rm.(tmpdirs; recursive = true, force = true)
 end

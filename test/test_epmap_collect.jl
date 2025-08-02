@@ -14,7 +14,7 @@
 
     @test length(results) == 10
     @test length(timed_out) == 0
-    @test results == [i^2 for i in 1:10]
+    @test results == [i^2 for i = 1:10]
 
     # Test with no tasks
     empty_results, empty_timed_out = epmap_collect(square_task, Int[])
@@ -50,12 +50,12 @@ end
     @everywhere using Distributed, Schedulers
 
     # Function that uses keyword arguments
-    @everywhere function power_task(tsk; power=2, add=0)
+    @everywhere function power_task(tsk; power = 2, add = 0)
         return tsk^power + add
     end
 
     tasks = 1:5
-    results, timed_out = epmap_collect(power_task, tasks; power=3, add=1)
+    results, timed_out = epmap_collect(power_task, tasks; power = 3, add = 1)
 
     expected = [i^3 + 1 for i in tasks]
     @test results == expected
@@ -124,16 +124,16 @@ end
 
     # Test with custom scheduler options
     options = SchedulerOptions(;
-        reporttasks=false,  # Disable task reporting to reduce noise
-        timeout_multiplier=10,
-        retries=1
+        reporttasks = false,  # Disable task reporting to reduce noise
+        timeout_multiplier = 10,
+        retries = 1,
     )
 
     tasks = 1:8
     results, timed_out = epmap_collect(options, delay_task, tasks)
 
     @test length(results) == 8
-    @test results == [i * 10 for i in 1:8]
+    @test results == [i * 10 for i = 1:8]
     @test length(timed_out) == 0
 
     rmprocs(workers())
@@ -190,10 +190,10 @@ end
 
     # Configure with short timeout and skip timed out tasks
     options = SchedulerOptions(;
-        timeout_function_multiplier=2,  # Short timeout
-        skip_tasks_that_timeout=true,
-        null_tsk_runtime_threshold=0.05,
-        reporttasks=false
+        timeout_function_multiplier = 2,  # Short timeout
+        skip_tasks_that_timeout = true,
+        null_tsk_runtime_threshold = 0.05,
+        reporttasks = false,
     )
 
     tasks = 1:5
@@ -224,10 +224,10 @@ end
 
     # Configure elastic scaling
     options = SchedulerOptions(;
-        maxworkers=()->min(8, nworkers()+3),  # Allow growth
-        minworkers=()->1,
-        quantum=()->2,  # Add 2 workers at a time
-        reporttasks=false
+        maxworkers = ()->min(8, nworkers()+3),  # Allow growth
+        minworkers = ()->1,
+        quantum = ()->2,  # Add 2 workers at a time
+        reporttasks = false,
     )
 
     tasks = 1:20
@@ -235,7 +235,7 @@ end
 
     @test length(results) == 20
     @test length(timed_out) == 0
-    expected = [i^2 + i for i in 1:20]
+    expected = [i^2 + i for i = 1:20]
     @test results == expected
 
     rmprocs(workers())
@@ -259,7 +259,7 @@ end
     # Results should be in the same order as input tasks
     @test length(results) == 10
     @test length(timed_out) == 0
-    expected = [i * 100 for i in 1:10]
+    expected = [i * 100 for i = 1:10]
     @test results == expected
 
     rmprocs(workers())

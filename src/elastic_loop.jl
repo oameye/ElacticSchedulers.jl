@@ -10,7 +10,7 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
 
     initializing_pids = Set{Int}()
     bad_pids = Set{Int}()
-    wrkrs = Dict{Int, Union{Distributed.LocalProcess, Distributed.Worker}}()
+    wrkrs = Dict{Int,Union{Distributed.LocalProcess,Distributed.Worker}}()
 
     is_tasks_done_message_sent = false
     is_reduce_done_message_sent = false
@@ -30,13 +30,18 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
             break
         end
 
-        if (length(eloop.tsk_pool_done) / eloop.tsk_count > (1 - eloop.skip_tsk_tol_ratio)) && !is_grace_period
+        if (
+            length(eloop.tsk_pool_done) / eloop.tsk_count > (1 - eloop.skip_tsk_tol_ratio)
+        ) && !is_grace_period
             eloop.grace_period_start_time = time()
             is_grace_period = true
         end
         is_tasks_done = length(eloop.tsk_pool_done) == eloop.tsk_count
         is_more_tasks = length(eloop.tsk_pool_todo) > 0
-        is_reduce_active = reduce_checkpoints_is_dirty(eloop) || length(eloop.reduce_checkpoints) > 1 || length(eloop.checkpoints) > 0
+        is_reduce_active =
+            reduce_checkpoints_is_dirty(eloop) ||
+            length(eloop.reduce_checkpoints) > 1 ||
+            length(eloop.checkpoints) > 0
         is_more_checkpoints = length(eloop.reduce_checkpoints) > 1
 
         @debug "check for complete tasks when the number of completed tasks ($(length(eloop.tsk_pool_done))) equals the total number of tasks ($(eloop.tsk_count)))"
@@ -58,7 +63,14 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
                 @debug "recording reduced tasks"
                 for tsk in eloop.tsk_pool_done
                     if tsk ∉ eloop.tsk_pool_reduced
-                        journal_stop!(journal, journal_task_callback; stage="reduced", tsk, pid=0, fault=false)
+                        journal_stop!(
+                            journal,
+                            journal_task_callback;
+                            stage = "reduced",
+                            tsk,
+                            pid = 0,
+                            fault = false,
+                        )
                     end
                 end
                 eloop.tsk_pool_reduced = copy(eloop.tsk_pool_done)
@@ -99,13 +111,18 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
         yield()
         if istaskdone(tsk_map) && istaskdone(tsk_reduce)
             isopen(eloop.pid_channel_reduce_add) && close(eloop.pid_channel_reduce_add)
-            isopen(eloop.pid_channel_reduce_remove) && close(eloop.pid_channel_reduce_remove)
+            isopen(eloop.pid_channel_reduce_remove) &&
+                close(eloop.pid_channel_reduce_remove)
             break
         end
 
-        local _epmap_nworkers,_epmap_minworkers,_epmap_maxworkers,_epmap_quantum
+        local _epmap_nworkers, _epmap_minworkers, _epmap_maxworkers, _epmap_quantum
         try
-            _epmap_nworkers,_epmap_minworkers,_epmap_maxworkers,_epmap_quantum = eloop.epmap_nworkers(),eloop.epmap_minworkers(),eloop.epmap_maxworkers(),eloop.epmap_quantum()
+            _epmap_nworkers, _epmap_minworkers, _epmap_maxworkers, _epmap_quantum =
+                eloop.epmap_nworkers(),
+                eloop.epmap_minworkers(),
+                eloop.epmap_maxworkers(),
+                eloop.epmap_quantum()
         catch e
             @warn "problem in Schedulers.jl elastic loop when getting nworkers,minworkers,maxworkers,quantum"
             logerror(e)
@@ -117,7 +134,10 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
             _epmap_minworkers = _epmap_maxworkers
         end
 
-        uninitialized_pids = filter(pid->(pid ∉ initializing_pids && pid ∉ eloop.initialized_pids), workers())
+        uninitialized_pids = filter(
+            pid->(pid ∉ initializing_pids && pid ∉ eloop.initialized_pids),
+            workers(),
+        )
 
         for uninitialized_pid in uninitialized_pids
             if !haskey(Distributed.map_pid_wrkr, uninitialized_pid)
@@ -146,15 +166,26 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
                 catch e
                     @warn "problem initializing $uninitialized_pid, removing $uninitialized_pid from cluster."
                     logerror(e, Logging.Warn)
-                    uninitialized_pid ∈ eloop.initialized_pids && pop!(eloop.initialized_pids, uninitialized_pid)
-                    uninitialized_pid ∈ initializing_pids && pop!(initializing_pids, uninitialized_pid)
-                    haskey(eloop.pid_failures, uninitialized_pid) && pop!(eloop.pid_failures, uninitialized_pid)
+                    uninitialized_pid ∈ eloop.initialized_pids &&
+                        pop!(eloop.initialized_pids, uninitialized_pid)
+                    uninitialized_pid ∈ initializing_pids &&
+                        pop!(initializing_pids, uninitialized_pid)
+                    haskey(eloop.pid_failures, uninitialized_pid) &&
+                        pop!(eloop.pid_failures, uninitialized_pid)
                     push!(bad_pids, uninitialized_pid)
                 end
             end
         end
 
-        free_pids = filter(pid->(pid ∈ eloop.initialized_pids && pid ∉ eloop.used_pids_map && pid ∉ eloop.used_pids_reduce && pid ∉ bad_pids), workers())
+        free_pids = filter(
+            pid->(
+                pid ∈ eloop.initialized_pids &&
+                pid ∉ eloop.used_pids_map &&
+                pid ∉ eloop.used_pids_reduce &&
+                pid ∉ bad_pids
+            ),
+            workers(),
+        )
 
         @debug "workers()=$(workers()), free_pids=$free_pids, used_pids_map=$(eloop.used_pids_map), used_pids_reduce=$(eloop.used_pids_reduce), bad_pids=$bad_pids, initialized_pids=$(eloop.initialized_pids)"
         yield()
@@ -164,20 +195,28 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
         @debug "trigger=$(eloop.is_reduce_triggered)"
 
         for free_pid in free_pids
-            if eloop.is_reduce_triggered && !(eloop.checkpoints_are_flushed) && length(eloop.checkpoints) == 0
+            if eloop.is_reduce_triggered &&
+               !(eloop.checkpoints_are_flushed) &&
+               length(eloop.checkpoints) == 0
                 eloop.reduce_checkpoints_snapshot = copy(eloop.reduce_checkpoints)
                 eloop.checkpoints_are_flushed = true
             end
 
-            is_waiting_on_flush = eloop.is_reduce_triggered && !(eloop.checkpoints_are_flushed)
+            is_waiting_on_flush =
+                eloop.is_reduce_triggered && !(eloop.checkpoints_are_flushed)
             @debug "is_reduce_triggered=$(eloop.is_reduce_triggered), checkpoints_are_flushed=$(eloop.checkpoints_are_flushed), is_waiting_on_flush=$is_waiting_on_flush, reduce_machine_count=$(length(eloop.used_pids_reduce))"
 
-            wait_for_reduced_trigger = eloop.is_reduce_triggered && div(length(eloop.reduce_checkpoints_snapshot), 2) > length(eloop.used_pids_reduce)
+            wait_for_reduced_trigger =
+                eloop.is_reduce_triggered &&
+                div(length(eloop.reduce_checkpoints_snapshot), 2) >
+                length(eloop.used_pids_reduce)
             if is_more_tasks && !is_waiting_on_flush && !wait_for_reduced_trigger
                 @debug "putting pid=$free_pid onto map channel"
                 push!(eloop.used_pids_map, free_pid)
                 put!(eloop.pid_channel_map_add, free_pid)
-            elseif is_more_checkpoints && !is_waiting_on_flush && div(length(eloop.reduce_checkpoints), 2) > length(eloop.used_pids_reduce)
+            elseif is_more_checkpoints &&
+                   !is_waiting_on_flush &&
+                   div(length(eloop.reduce_checkpoints), 2) > length(eloop.used_pids_reduce)
                 @debug "putting pid=$free_pid onto reduce channel"
                 push!(eloop.used_pids_reduce, free_pid)
                 put!(eloop.pid_channel_reduce_add, free_pid)
@@ -185,10 +224,16 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
         end
 
         # check to see if we need to add or remove machines
-        δ,n_remaining_tasks = 0,0
+        δ, n_remaining_tasks = 0, 0
         try
-            n_remaining_tasks = eloop.tsk_count - length(eloop.tsk_pool_done) + max(length(eloop.reduce_checkpoints) - 1, 0)
-            δ = min(n_remaining_tasks - _epmap_nworkers, _epmap_maxworkers - _epmap_nworkers, _epmap_quantum)
+            n_remaining_tasks =
+                eloop.tsk_count - length(eloop.tsk_pool_done) +
+                max(length(eloop.reduce_checkpoints) - 1, 0)
+            δ = min(
+                n_remaining_tasks - _epmap_nworkers,
+                _epmap_maxworkers - _epmap_nworkers,
+                _epmap_quantum,
+            )
             # note that 1. we will only remove a machine if it is not in the 'eloop.used_pids' vector.
             # and 2. we will only remove machines if we are left with at least epmap_minworkers.
             if _epmap_nworkers + δ < _epmap_minworkers
@@ -219,12 +264,15 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
                 tsk_addrmprocs_tic = time()
                 tsk_addrmprocs = @async begin
                     if δ < 0
-                        free_pids = filter(pid->pid ∉ eloop.used_pids_map && pid ∉ eloop.used_pids_reduce, workers())
+                        free_pids = filter(
+                            pid->pid ∉ eloop.used_pids_map && pid ∉ eloop.used_pids_reduce,
+                            workers(),
+                        )
                         push!(rm_pids, free_pids[1:min(-δ, length(free_pids))]...)
                     end
                     @debug "calling rmprocs on $rm_pids"
                     try
-                        robust_rmprocs(rm_pids; waitfor=addrmprocs_timeout)
+                        robust_rmprocs(rm_pids; waitfor = addrmprocs_timeout)
                     catch
                         @warn "unable to run rmprocs on $rm_pids in $addrmprocs_timeout seconds."
                     end
@@ -244,16 +292,18 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
                     logerror(e, Logging.Error)
                 end
             end
-        elseif time() - tsk_addrmprocs_tic > addrmprocs_timeout+10 && istaskdone(tsk_addrmprocs_interrupt)
+        elseif time() - tsk_addrmprocs_tic > addrmprocs_timeout+10 &&
+               istaskdone(tsk_addrmprocs_interrupt)
             @warn "addprocs/rmprocs taking longer than expected, cancelling."
-            tsk_addrmprocs_interrupt = @async Base.throwto(tsk_addrmprocs, InterruptException())
+            tsk_addrmprocs_interrupt =
+                @async Base.throwto(tsk_addrmprocs, InterruptException())
         end
 
         @debug "checking for workers sent from the map"
         yield()
         try
             while isready(eloop.pid_channel_map_remove)
-                pid,isbad = take!(eloop.pid_channel_map_remove)
+                pid, isbad = take!(eloop.pid_channel_map_remove)
                 @debug "map channel, received pid=$pid, making sure that it is initialized"
                 yield()
                 isbad && push!(bad_pids, pid)
@@ -270,11 +320,11 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
         yield()
         try
             while isready(eloop.pid_channel_reduce_remove)
-                pid,isbad = take!(eloop.pid_channel_reduce_remove)
+                pid, isbad = take!(eloop.pid_channel_reduce_remove)
                 @debug "reduce channel, received pid=$pid (isbad=$isbad), making sure that it is initialized"
                 yield()
                 isbad && push!(bad_pids, pid)
-                @debug "reduce_channel, $pid is initialied, removing from used_pids"
+                @debug "reduce_channel, $pid is initialized, removing from used_pids"
                 pid ∈ eloop.used_pids_reduce && pop!(eloop.used_pids_reduce, pid)
                 @debug "reduce channel, done removing $pid from used_pids, used_pids=$(eloop.used_pids_reduce)"
             end
@@ -310,7 +360,7 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
         if n > 0
             @debug "trimming $n workers"
             tsk_addrmprocs_tic = time()
-            tsk_addrmprocs = robust_rmprocs(workers()[1:n]; waitfor=addrmprocs_timeout)
+            tsk_addrmprocs = robust_rmprocs(workers()[1:n]; waitfor = addrmprocs_timeout)
             @debug "done trimming $n workers"
         end
     catch e
