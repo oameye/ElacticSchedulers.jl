@@ -28,7 +28,7 @@ and `pmap_kwargs` are as follows.
 * `checkpont_task=tsk->nothing` method that will be run if a preemption event is communicated.
 * `restart_task=tsk->nothing` method that will be run at the start of a task, and can be used for partially completed tasks that have checkpoint information.
 * `reporttasks=true` log task assignment
-* `journal_init_callback=tsks->nothing` additional method when intializing the journal
+* `journal_init_callback=tsks->nothing` additional method when initializing the journal
 * `journal_task_callback=tsk->nothing` additional method when journaling a task
 # GXTODO: add doc
 ## Notes
@@ -71,7 +71,7 @@ function epmap_map(
         try
             preempt_channel_future = options.preempt_channel_future(pid)
         catch
-            @warn "failed to retreive preempt_channel_future.  checkpoint/restart functionality disabled."
+            @warn "failed to retrieve preempt_channel_future.  checkpoint/restart functionality disabled."
             preempt_channel_future = nothing
         end
 

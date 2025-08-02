@@ -1,6 +1,6 @@
 # Tests for epmapreduce functionality - map-reduce operations with various scenarios
 
-@testset "pmapreduce, stable cluster test, backwards compatability" begin
+@testset "pmapreduce, stable cluster test, backwards compatibility" begin
     safe_addprocs(5)
     @everywhere using Distributed, Schedulers, Random
     @everywhere function foo6(x, tsk, a; b)

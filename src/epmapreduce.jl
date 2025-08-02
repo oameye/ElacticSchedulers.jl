@@ -6,7 +6,7 @@
 where `f` is the map function, and `tasks` are an iterable set of tasks to map over.  The
 positional arguments `args` and the named arguments `kwargs` are passed to `f` which has
 the method signature: `f(localresult, f, task, args; kwargs...)`.  `localresult` is
-the assoicated partial reduction contribution to `result`.  `epmapreduce!` is parameterized
+the associated partial reduction contribution to `result`.  `epmapreduce!` is parameterized
 by `options::SchedulerOptions` and can be built using `options=SchedulerOptions(;epmap_kwargs...)`
 and `epmap_kwargs` are as follows.
 
@@ -14,7 +14,7 @@ and `epmap_kwargs` are as follows.
 * `reducer! = default_reducer!` the method used to reduce the result. The default is `(x,y)->(x .+= y)`
 * `save_checkpoint = default_save_checkpoint` the method used to save checkpoints[1]
 * `load_checkpoint = default_load_checkpoint` the method used to load a checkpoint[2]
-* `zeros = ()->zeros(eltype(result), size(result))` the method used to initiaize partial reductions
+* `zeros = ()->zeros(eltype(result), size(result))` the method used to initialize partial reductions
 * `retries=0` number of times to retry a task on a given machine before removing that machine from the cluster
 * `maxerrors=Inf` the maximum number of errors before we give-up and exit
 * `timeout_multiplier=5` if any (miscellaneous) task takes `timeout_multiplier` longer than the mean (miscellaneous) task time, then abort that task
@@ -33,18 +33,18 @@ and `epmap_kwargs` are as follows.
 * `preempt_channel_future=pid->nothing` method for retrieving a `Future` that hold a `Channel` through which preemption events are communicated.
 * `checkpont_task=tsk->nothing` method that will be run if a preemption event is communicated.
 * `restart_task=tsk->nothing` method that will be run at the start of a task, and can be used for partially completed tasks that have checkpoint information.
-* `scratch=["/scratch"]` storage location accesible to all cluster machines (e.g NFS, Azure blobstore,...)[4]
+* `scratch=["/scratch"]` storage location accessible to all cluster machines (e.g NFS, Azure blobstore,...)[4]
 * `reporttasks=true` log task assignment
 * `journalfile=""` write a journal showing what was computed where to a json file
-* `journal_init_callback=tsks->nothing` additional method when intializing the journal
+* `journal_init_callback=tsks->nothing` additional method when initializing the journal
 * `journal_task_callback=tsk->nothing` additional method when journaling a task
 * `id=randstring(6)` identifier used for the scratch files
 * `reduce_trigger=eloop->nothing` condition for triggering a reduction prior to the completion of the map
 * `save_partial_reduction=x->nothing` method for saving a partial reduction triggered by `reduce_trigger`
 ## Notes
-[1] The signiture is `my_save_checkpoint(checkpoint_file, x)` where `checkpoint_file` is the file that will be
+[1] The signature is `my_save_checkpoint(checkpoint_file, x)` where `checkpoint_file` is the file that will be
 written to, and `x` is the data that will be written.
-[2] The signiture is `my_load_checkpoint(checkpoint_file)` where `checkpoint_file` is the file that
+[2] The signature is `my_load_checkpoint(checkpoint_file)` where `checkpoint_file` is the file that
 data will be loaded from.
 [3] The number of machines provisioined may be greater than the number of workers in the cluster since with
 some cluster managers, there may be a delay between the provisioining of a machine, and when it is added to the
@@ -54,7 +54,7 @@ This can be useful if you are, for example, constrained by cloud storage through
 
 # Examples
 ## Example 1
-With the assumption that `/scratch` is accesible from all workers:
+With the assumption that `/scratch` is accessible from all workers:
 ```
 using Distributed
 addprocs(2)
@@ -214,7 +214,7 @@ function epmapreduce_map(
         try
             preempt_channel_future = options.preempt_channel_future(pid)
         catch
-            @warn "failed to retreive preempt_channel_future.  checkpoint/restart functionality disabled."
+            @warn "failed to retrieve preempt_channel_future.  checkpoint/restart functionality disabled."
             preempt_channel_future = nothing
         end
 

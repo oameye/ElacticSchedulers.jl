@@ -61,7 +61,7 @@ function epmap_map_collect(
         try
             preempt_channel_future = options.preempt_channel_future(pid)
         catch
-            @warn "failed to retreive preempt_channel_future.  checkpoint/restart functionality disabled."
+            @warn "failed to retrieve preempt_channel_future.  checkpoint/restart functionality disabled."
             preempt_channel_future = nothing
         end
 
