@@ -1,7 +1,14 @@
 # Journal functionality for tracking task execution
 
 function journal_init(tsks, epmap_journal_init_callback; reduce)
-    journal = reduce ? Dict{String,Any}("tasks"=>Dict(), "checkpoints"=>Dict(), "rmcheckpoints"=>Dict(), "pids"=>Dict()) : Dict{String,Any}("tasks"=>Dict())
+    journal =
+        reduce ?
+        Dict{String,Any}(
+            "tasks"=>Dict(),
+            "checkpoints"=>Dict(),
+            "rmcheckpoints"=>Dict(),
+            "pids"=>Dict(),
+        ) : Dict{String,Any}("tasks"=>Dict())
     journal["start"] = now_formatted()
     for tsk in tsks
         journal["tasks"][tsk] = Dict("id"=>"$tsk", "trials"=>Dict[])
@@ -29,21 +36,29 @@ function journal_write(journal, filename)
     end
 end
 
-function journal_start!(journal, epmap_journal_task_callback=tsk->nothing; stage, tsk, pid, hostname)
+function journal_start!(
+    journal,
+    epmap_journal_task_callback = tsk->nothing;
+    stage,
+    tsk,
+    pid,
+    hostname,
+)
     if stage ∈ ("tasks", "checkpoints", "rmcheckpoints")
-        push!(journal[stage][tsk]["trials"],
+        push!(
+            journal[stage][tsk]["trials"],
             Dict(
                 "hostname" => hostname,
                 "pid" => pid,
                 "start" => now_formatted(),
-                "status" => "running"
-            )
+                "status" => "running",
+            ),
         )
     elseif stage ∈ ("restart", "reduce") && pid ∉ keys(journal["pids"])
         journal["pids"][pid] = Dict(
             "hostname" => hostname,
             "tic" => time(),
-            stage => Dict("elapsed" => 0.0, "faults" => 0)
+            stage => Dict("elapsed" => 0.0, "faults" => 0),
         )
     end
 
@@ -57,7 +72,14 @@ function journal_start!(journal, epmap_journal_task_callback=tsk->nothing; stage
     end
 end
 
-function journal_stop!(journal, epmap_journal_task_callback=tsk->nothing; stage, tsk, pid, fault)
+function journal_stop!(
+    journal,
+    epmap_journal_task_callback = tsk->nothing;
+    stage,
+    tsk,
+    pid,
+    fault,
+)
     if stage ∈ ("tasks", "checkpoints", "rmcheckpoints")
         journal[stage][tsk]["trials"][end]["status"] = fault ? "failed" : "succeeded"
         journal[stage][tsk]["trials"][end]["stop"] = now_formatted()

@@ -21,12 +21,12 @@
     for tsk = 1:10
         r = read(joinpath(tempdir(), "task-$s-$tsk.txt"), String)
         r_tsk, r_pid = split(r, ",")
-        h[parse(Int,r_pid)] += 1
+        h[parse(Int, r_pid)] += 1
         @test r_tsk == "$tsk"
         rm(joinpath(tempdir(), "task-$s-$tsk.txt"))
     end
 
-    for (key,value) in h
+    for (key, value) in h
         @test value ∈ 0:4
     end
 end
@@ -40,7 +40,7 @@ end
         sleep(10)
     end
 
-    options = SchedulerOptions(;maxworkers=10,minworkers=10)
+    options = SchedulerOptions(; maxworkers = 10, minworkers = 10)
     epmap(options, foo2, 1:100, s)
 
     h = Dict()
@@ -54,12 +54,12 @@ end
     for tsk = 1:100
         r = read(joinpath(tempdir(), "task-$s-$tsk.txt"), String)
         r_tsk, r_pid = split(r, ",")
-        h[parse(Int,r_pid)] += 1
+        h[parse(Int, r_pid)] += 1
         @test r_tsk == "$tsk"
         rm(joinpath(tempdir(), "task-$s-$tsk.txt"))
     end
 
-    for (key,value) in h
+    for (key, value) in h
         @test value ∈ 0:30
     end
 end
@@ -73,7 +73,7 @@ end
         write(joinpath(tempdir(), "task-$s-$tsk.txt"), "$tsk, $(myid())")
         sleep(10)
     end
-    options = SchedulerOptions(;maxworkers=10)
+    options = SchedulerOptions(; maxworkers = 10)
     tsk = @async epmap(options, foo3, 1:100, s)
 
     sleep(15)
@@ -92,15 +92,15 @@ end
         r = read(joinpath(tempdir(), "task-$s-$tsk.txt"), String)
         r_tsk, r_pid = split(r, ",")
         if haskey(h, parse(Int, r_pid))
-            h[parse(Int,r_pid)] += 1
+            h[parse(Int, r_pid)] += 1
         else
-            h[parse(Int,r_pid)] = 1
+            h[parse(Int, r_pid)] = 1
         end
         @test r_tsk == "$tsk"
         rm(joinpath(tempdir(), "task-$s-$tsk.txt"))
     end
 
-    for (key,value) in h
+    for (key, value) in h
         if key ∈ _wrkrs
             @test value ∈ 5:15
         end
@@ -121,7 +121,7 @@ end
         h[w] = 0
     end
 
-    options = SchedulerOptions(;maxworkers=10, minworkers=4)
+    options = SchedulerOptions(; maxworkers = 10, minworkers = 4)
     epmap(options, foo4, 1:105, s)
 
     @test nworkers() == 4
@@ -130,12 +130,12 @@ end
     for tsk = 1:105
         r = read(joinpath(tempdir(), "task-$s-$tsk.txt"), String)
         r_tsk, r_pid = split(r, ",")
-        h[parse(Int,r_pid)] += 1
+        h[parse(Int, r_pid)] += 1
         @test r_tsk == "$tsk"
         rm(joinpath(tempdir(), "task-$s-$tsk.txt"))
     end
 
-    for (key,value) in h
+    for (key, value) in h
         @test value ∈ 5:15
     end
 end
@@ -151,7 +151,7 @@ end
 
     _nworkers = 5
 
-    options = SchedulerOptions(;maxworkers=()->_nworkers, minworkers=()->_nworkers)
+    options = SchedulerOptions(; maxworkers = ()->_nworkers, minworkers = ()->_nworkers)
     tsk = @async epmap(options, foo5, 1:100, s)
 
     sleep(15)
@@ -170,12 +170,12 @@ end
     for tsk = 1:100
         r = read(joinpath(tempdir(), "task-$s-$tsk.txt"), String)
         r_tsk, r_pid = split(r, ",")
-        h[parse(Int,r_pid)] += 1
+        h[parse(Int, r_pid)] += 1
         @test r_tsk == "$tsk"
         rm(joinpath(tempdir(), "task-$s-$tsk.txt"))
     end
 
-    for (key,value) in h
+    for (key, value) in h
         @test value ∈ 0:20
     end
 end
@@ -203,7 +203,7 @@ end
         end
     end
 
-    options = SchedulerOptions(;maxworkers=5, addprocs=myaddprocs, quantum=1)
+    options = SchedulerOptions(; maxworkers = 5, addprocs = myaddprocs, quantum = 1)
     epmap(options, foo5b, 1:100, s)
 
     h = Dict()
@@ -216,20 +216,20 @@ end
     for tsk = 1:100
         r = read(joinpath(tempdir(), "task-$s-$tsk.txt"), String)
         r_tsk, r_pid = split(r, ",")
-        h[parse(Int,r_pid)] += 1
+        h[parse(Int, r_pid)] += 1
         @test r_tsk == "$tsk"
         rm(joinpath(tempdir(), "task-$s-$tsk.txt"))
     end
 
-    for (key,value) in h
+    for (key, value) in h
         @test value ∈ 10:50
     end
 end
 
 @testset "minworkers > maxworkers" begin
-    options = SchedulerOptions(;minworkers=10, maxworkers=5)
+    options = SchedulerOptions(; minworkers = 10, maxworkers = 5)
 
-    tsk = @async epmap(SchedulerOptions(;minworkers=10, maxworkers=5), x->2 .* x, 1:10)
+    tsk = @async epmap(SchedulerOptions(; minworkers = 10, maxworkers = 5), x->2 .* x, 1:10)
 
     while !istaskdone(tsk)
         @test nworkers() <= 5

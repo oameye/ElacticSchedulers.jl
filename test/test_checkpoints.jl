@@ -49,15 +49,15 @@
         init = pid->init(pid, s),
         checkpoint_task = tsk->checkpoint_task(tsk, s),
         restart_task = tsk->restart_task!(tsk, s),
-        preempt_channel_future = pid->p[pid]
+        preempt_channel_future = pid->p[pid],
     )
 
-    t = @async epmap(options, i->foo5d(i,s,r), 1:4)
+    t = @async epmap(options, i->foo5d(i, s, r), 1:4)
 
     sleep(25)
     remotecall_wait(signal_preempt, workers()[1], p)
 
-    journal,tsks = fetch(t)
+    journal, tsks = fetch(t)
     files = filter(f->startswith(f, "testfile-$r"), readdir())
     @test length(files) == 40
     rm.(files)
@@ -107,7 +107,7 @@ end
         put!(fetch(p[myid()]), true)
     end
 
-    tmpdir = mktempdir(;cleanup=false)
+    tmpdir = mktempdir(; cleanup = false)
 
     options = SchedulerOptions(;
         minworkers = 0,
@@ -116,10 +116,10 @@ end
         checkpoint_task = tsk->checkpoint_task(tsk, s),
         restart_task = tsk->restart_task!(tsk, s),
         preempt_channel_future = pid->p[pid],
-        scratch = tmpdir
+        scratch = tmpdir,
     )
 
-    t = @async epmapreduce!(zeros(2), options, (result,i)->foo18(result,i,s,r), 1:4)
+    t = @async epmapreduce!(zeros(2), options, (result, i)->foo18(result, i, s, r), 1:4)
 
     sleep(25)
     while nprocs() == 1
@@ -127,10 +127,10 @@ end
     end
     remotecall_wait(signal_preempt, workers()[1], p)
 
-    result,tsks = fetch(t)
-    @test result ≈ [40.0,40.0]
+    result, tsks = fetch(t)
+    @test result ≈ [40.0, 40.0]
     files = filter(f->startswith(f, "testfile-$r"), readdir())
     @test length(files) == 40
     rm.(files)
-    rm(tmpdir; recursive=true, force=true)
+    rm(tmpdir; recursive = true, force = true)
 end

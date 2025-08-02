@@ -7,7 +7,18 @@ end
 
 struct PreemptException <: Exception end
 
-mutable struct ElasticLoop{FAddProcs<:Function,FInit<:Function,FMinWorkers<:Function,FMaxWorkers<:Function,FNWorkers<:Function,FTrigger<:Function,FSave<:Function,FQuantum<:Function,T,C}
+mutable struct ElasticLoop{
+    FAddProcs<:Function,
+    FInit<:Function,
+    FMinWorkers<:Function,
+    FMaxWorkers<:Function,
+    FNWorkers<:Function,
+    FTrigger<:Function,
+    FSave<:Function,
+    FQuantum<:Function,
+    T,
+    C,
+}
     epmap_use_master::Bool
     initialized_pids::Set{Int}
     used_pids_map::Set{Int}
@@ -133,41 +144,42 @@ mutable struct SchedulerOptions{C}
 end
 
 function SchedulerOptions(;
-        retries = 0,
-        maxerrors = typemax(Int),
-        timeout_multiplier = 5,
-        timeout_function_multiplier = 5,
-        null_tsk_runtime_threshold = 0.,
-        skip_tsk_tol_ratio = 0,
-        grace_period_ratio = 0,
-        skip_tasks_that_timeout = false,
-        minworkers = Distributed.nworkers,
-        maxworkers = Distributed.nworkers,
-        nworkers = ()->Distributed.nprocs()-1,
-        usemaster = false,
-        quantum = ()->32,
-        addprocs = Distributed.addprocs,
-        init = epmap_default_init,
-        preempt_channel_future = epmap_default_preempt_channel_future,
-        checkpoint_task = epmap_default_checkpoint_task,
-        restart_task = epmap_default_restart_task,
-        reporttasks = true,
-        keepcheckpoints = false,
-        journalfile = "",
-        journal_init_callback = tsks->nothing,
-        journal_task_callback = tsk->nothing,
-        # reduce specific
-        reducer!::Function = default_reducer!,
-        zeros = ()->nothing,
-        scratch = ["/scratch"],
-        id = randstring(6),
-        epmapreduce_fetch = fetch,
-        save_checkpoint = default_save_checkpoint,
-        load_checkpoint = default_load_checkpoint,
-        rm_checkpoint = default_rm_checkpoint,
-        reduce_trigger = channel->nothing,
-        save_partial_reduction = checkpoint->nothing,
-        gethostname = gethostname)
+    retries = 0,
+    maxerrors = typemax(Int),
+    timeout_multiplier = 5,
+    timeout_function_multiplier = 5,
+    null_tsk_runtime_threshold = 0.0,
+    skip_tsk_tol_ratio = 0,
+    grace_period_ratio = 0,
+    skip_tasks_that_timeout = false,
+    minworkers = Distributed.nworkers,
+    maxworkers = Distributed.nworkers,
+    nworkers = ()->Distributed.nprocs()-1,
+    usemaster = false,
+    quantum = ()->32,
+    addprocs = Distributed.addprocs,
+    init = epmap_default_init,
+    preempt_channel_future = epmap_default_preempt_channel_future,
+    checkpoint_task = epmap_default_checkpoint_task,
+    restart_task = epmap_default_restart_task,
+    reporttasks = true,
+    keepcheckpoints = false,
+    journalfile = "",
+    journal_init_callback = tsks->nothing,
+    journal_task_callback = tsk->nothing,
+    # reduce specific
+    reducer!::Function = default_reducer!,
+    zeros = ()->nothing,
+    scratch = ["/scratch"],
+    id = randstring(6),
+    epmapreduce_fetch = fetch,
+    save_checkpoint = default_save_checkpoint,
+    load_checkpoint = default_load_checkpoint,
+    rm_checkpoint = default_rm_checkpoint,
+    reduce_trigger = channel->nothing,
+    save_partial_reduction = checkpoint->nothing,
+    gethostname = gethostname,
+)
     SchedulerOptions(
         retries,
         maxerrors,
@@ -202,7 +214,8 @@ function SchedulerOptions(;
         rm_checkpoint,
         reduce_trigger,
         save_partial_reduction,
-        gethostname)
+        gethostname,
+    )
 end
 
 function Base.copy(options::SchedulerOptions)
@@ -240,7 +253,8 @@ function Base.copy(options::SchedulerOptions)
         options.rm_checkpoint,
         options.reduce_trigger,
         options.save_partial_reduction,
-        options.gethostname)
+        options.gethostname,
+    )
 end
 
 # Helper functions for task pool access

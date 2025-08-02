@@ -15,6 +15,14 @@ include("epmapreduce.jl")
 include("epmap_collect.jl")
 
 # Export main API functions and types
-export SchedulerOptions, epmap, epmapreduce!, trigger_reduction!, total_tasks, pending_tasks, complete_tasks, reduced_tasks, epmap_collect
+export SchedulerOptions,
+    epmap,
+    epmapreduce!,
+    trigger_reduction!,
+    total_tasks,
+    pending_tasks,
+    complete_tasks,
+    reduced_tasks,
+    epmap_collect
 
 end
