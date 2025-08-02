@@ -12,10 +12,10 @@ function safe_addprocs(n)
 end
 
 # Include all test modules
-# include("test_epmap.jl")
-# include("test_epmapreduce.jl")
-# include("test_timeouts.jl")
-# include("test_checkpoints.jl")
-# include("test_error_handling.jl")
-# include("test_utilities.jl")
+include("test_epmap.jl")
+include("test_epmapreduce.jl")
+include("test_timeouts.jl")
+include("test_checkpoints.jl")
+include("test_error_handling.jl")
+include("test_utilities.jl")
 include("test_epmap_collect.jl")
