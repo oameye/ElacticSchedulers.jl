@@ -324,7 +324,7 @@ function loop(eloop::ElasticLoop, journal, journal_task_callback, tsk_map, tsk_r
                 @debug "reduce channel, received pid=$pid (isbad=$isbad), making sure that it is initialized"
                 yield()
                 isbad && push!(bad_pids, pid)
-                @debug "reduce_channel, $pid is initialied, removing from used_pids"
+                @debug "reduce_channel, $pid is initialized, removing from used_pids"
                 pid ∈ eloop.used_pids_reduce && pop!(eloop.used_pids_reduce, pid)
                 @debug "reduce channel, done removing $pid from used_pids, used_pids=$(eloop.used_pids_reduce)"
             end
